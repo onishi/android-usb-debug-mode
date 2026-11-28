@@ -19,4 +19,8 @@
     <string name="permission_granted">付与済み</string>
     <string name="permission_missing">未付与</string>
     <string name="readback_unknown">不明</string>
+
+    <string name="wifi_debug_toggle_label">ワイヤレスデバッグ</string>
+    <string name="adb_wifi_enabled_label">ADB_WIFI_ENABLED</string>
+    <string name="qs_wifi_tile_label">ワイヤレスデバッグ</string>
 </resources>

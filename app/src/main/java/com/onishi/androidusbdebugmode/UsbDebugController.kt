@@ -11,11 +11,13 @@ class UsbDebugController(
     fun loadStatus(): UsbDebugStatus {
         val hasPermission = settingsAccess.hasWriteSecureSettingsPermission()
         val adbReadback = if (hasPermission) settingsAccess.readAdbEnabledOrNull() else null
+        val adbWifiReadback = if (hasPermission) settingsAccess.readAdbWifiEnabledOrNull() else null
 
         return UsbDebugStatus(
             hasWriteSecureSettingsPermission = hasPermission,
             adbEnabledReadback = adbReadback,
-            note = buildStatusNote(hasPermission, adbReadback),
+            adbWifiEnabledReadback = adbWifiReadback,
+            note = buildStatusNote(hasPermission, adbReadback, adbWifiReadback),
         )
     }
 
@@ -51,6 +53,38 @@ class UsbDebugController(
         }
     }
 
+    fun setWifiDebugging(enabled: Boolean): ToggleResult {
+        if (!hasWriteSecureSettingsPermission()) {
+            return ToggleResult.Failure(
+                message = "WRITE_SECURE_SETTINGS がありません。USB 接続中に adb で権限付与してください。",
+            )
+        }
+
+        return runCatching {
+            val targetValue = adbEnabledValue(enabled)
+            val success = settingsAccess.writeAdbWifiEnabled(targetValue)
+
+            if (success) {
+                ToggleResult.Success(
+                    message = if (enabled) {
+                        "ワイヤレスデバッグを ON に切り替えました。"
+                    } else {
+                        "ワイヤレスデバッグを OFF に切り替えました。現在の接続は切断される可能性があります。"
+                    },
+                )
+            } else {
+                ToggleResult.Failure(
+                    message = "adb_wifi_enabled の更新に失敗しました。",
+                )
+            }
+        }.getOrElse { error ->
+            ToggleResult.Failure(
+                message = "ワイヤレスデバッグ切替に失敗しました: ${error.message ?: error::class.java.simpleName}",
+                cause = error,
+            )
+        }
+    }
+
     fun adbEnabledValue(enabled: Boolean): Int = if (enabled) 1 else 0
 
     fun nextEnabledState(currentValue: Int?): Boolean = currentValue != 1
@@ -59,16 +93,23 @@ class UsbDebugController(
         return settingsAccess.hasWriteSecureSettingsPermission()
     }
 
-    private fun buildStatusNote(hasPermission: Boolean, adbReadback: Int?): String {
+    private fun buildStatusNote(hasPermission: Boolean, adbReadback: Int?, adbWifiReadback: Int?): String {
         if (!hasPermission) {
             return "権限未付与です。adb で WRITE_SECURE_SETTINGS を付与してください。"
         }
 
-        return when (adbReadback) {
+        val adbNote = when (adbReadback) {
             1 -> "ADB_ENABLED の読み取り値は 1 です。"
             0 -> "ADB_ENABLED の読み取り値は 0 です。端末によっては常に 0 を返します。"
             else -> "ADB_ENABLED の読み取りに失敗しました。端末実装により取得できない場合があります。"
         }
+        val wifiNote = when (adbWifiReadback) {
+            1 -> "adb_wifi_enabled の読み取り値は 1 です。"
+            0 -> "adb_wifi_enabled の読み取り値は 0 です。"
+            else -> "adb_wifi_enabled の読み取りに失敗しました。端末により非対応の可能性があります。"
+        }
+
+        return "$adbNote\n$wifiNote"
     }
 }
 
@@ -76,8 +117,10 @@ interface UsbDebugSettingsAccess {
     fun hasWriteSecureSettingsPermission(): Boolean
 
     fun readAdbEnabledOrNull(): Int?
+    fun readAdbWifiEnabledOrNull(): Int?
 
     fun writeAdbEnabled(value: Int): Boolean
+    fun writeAdbWifiEnabled(value: Int): Boolean
 }
 
 class AndroidUsbDebugSettingsAccess(
@@ -102,6 +145,23 @@ class AndroidUsbDebugSettingsAccess(
         return Settings.Global.putInt(
             context.contentResolver,
             Settings.Global.ADB_ENABLED,
+            value,
+        )
+    }
+
+    override fun readAdbWifiEnabledOrNull(): Int? {
+        return runCatching {
+            Settings.Global.getInt(
+                context.contentResolver,
+                "adb_wifi_enabled",
+            )
+        }.getOrNull()
+    }
+
+    override fun writeAdbWifiEnabled(value: Int): Boolean {
+        return Settings.Global.putInt(
+            context.contentResolver,
+            "adb_wifi_enabled",
             value,
         )
     }
