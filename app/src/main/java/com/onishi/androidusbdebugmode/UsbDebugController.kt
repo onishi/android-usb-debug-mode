@@ -2,6 +2,7 @@ package com.onishi.androidusbdebugmode
 
 import android.Manifest
 import android.content.Context
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.provider.Settings
 
@@ -10,7 +11,14 @@ class UsbDebugController(
 ) {
     fun loadStatus(): UsbDebugStatus {
         val hasPermission = settingsAccess.hasWriteSecureSettingsPermission()
-        val adbReadback = if (hasPermission) settingsAccess.readAdbEnabledOrNull() else null
+        val adbReadback = if (hasPermission) {
+            resolveAdbEnabled(
+                settingsValue = settingsAccess.readAdbEnabledOrNull(),
+                usbAdbFunctionActive = settingsAccess.readUsbAdbFunctionActiveOrNull(),
+            )
+        } else {
+            null
+        }
         val adbWifiReadback = if (hasPermission) settingsAccess.readAdbWifiEnabledOrNull() else null
 
         return UsbDebugStatus(
@@ -85,6 +93,17 @@ class UsbDebugController(
         }
     }
 
+    /**
+     * 一部の端末（Android 17 の Pixel など）では、アプリから読んだ ADB_ENABLED が実際の値に関係なく 0 になる。
+     * USB_STATE ブロードキャストの adb フラグが true なら、USB デバッグは有効とみなす。
+     */
+    fun resolveAdbEnabled(settingsValue: Int?, usbAdbFunctionActive: Boolean?): Int? {
+        if (settingsValue == 1 || usbAdbFunctionActive == true) {
+            return 1
+        }
+        return settingsValue
+    }
+
     fun adbEnabledValue(enabled: Boolean): Int = if (enabled) 1 else 0
 
     fun nextEnabledState(currentValue: Int?): Boolean = currentValue != 1
@@ -117,6 +136,7 @@ interface UsbDebugSettingsAccess {
     fun hasWriteSecureSettingsPermission(): Boolean
 
     fun readAdbEnabledOrNull(): Int?
+    fun readUsbAdbFunctionActiveOrNull(): Boolean?
     fun readAdbWifiEnabledOrNull(): Int?
 
     fun writeAdbEnabled(value: Int): Boolean
@@ -138,6 +158,17 @@ class AndroidUsbDebugSettingsAccess(
                 context.contentResolver,
                 Settings.Global.ADB_ENABLED,
             )
+        }.getOrNull()
+    }
+
+    override fun readUsbAdbFunctionActiveOrNull(): Boolean? {
+        return runCatching {
+            val intent = context.registerReceiver(null, IntentFilter(ACTION_USB_STATE))
+            if (intent?.hasExtra(USB_FUNCTION_ADB) == true) {
+                intent.getBooleanExtra(USB_FUNCTION_ADB, false)
+            } else {
+                null
+            }
         }.getOrNull()
     }
 
@@ -164,5 +195,11 @@ class AndroidUsbDebugSettingsAccess(
             "adb_wifi_enabled",
             value,
         )
+    }
+
+    private companion object {
+        // UsbManager.ACTION_USB_STATE / USB_FUNCTION_ADB は @hide のため文字列で参照する
+        const val ACTION_USB_STATE = "android.hardware.usb.action.USB_STATE"
+        const val USB_FUNCTION_ADB = "adb"
     }
 }
