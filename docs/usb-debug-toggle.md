@@ -22,6 +22,7 @@ adb shell pm grant com.onishi.androidusbdebugmode android.permission.WRITE_SECUR
 ## 注意
 
 - `ADB_ENABLED` や `adb_wifi_enabled` の読取値は、端末によって常に `0` になることがあります。
+- Android 17 の Pixel などでは、アプリから読んだ `ADB_ENABLED` が実際の値に関係なく `0` になります。そのため、`USB_STATE` ブロードキャストの `adb` フラグが `true` のときは USB デバッグ ON とみなして表示します（USB ケーブル未接続時は補正できない場合があります）。
 - OFF に切り替えると、現在の adb 接続が切断される可能性があります。
 - 端末や OEM の実装によっては、値の書き込みが無視される場合があります。
 - Android の将来のバージョンで、アプリの動作が変わる可能性があります。

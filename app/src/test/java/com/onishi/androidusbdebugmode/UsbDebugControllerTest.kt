@@ -170,12 +170,48 @@ class UsbDebugControllerTest {
         assertNull(status.adbWifiEnabledReadback)
         assertEquals("権限未付与です。adb で WRITE_SECURE_SETTINGS を付与してください。", status.note)
     }
+
+    @Test
+    fun `resolveAdbEnabled returns 1 when settings value is 1`() {
+        val controller = UsbDebugController(FakeSettingsAccess(permissionGranted = true))
+
+        assertEquals(1, controller.resolveAdbEnabled(settingsValue = 1, usbAdbFunctionActive = null))
+    }
+
+    @Test
+    fun `resolveAdbEnabled returns 1 when settings value is concealed but usb adb is active`() {
+        val controller = UsbDebugController(FakeSettingsAccess(permissionGranted = true))
+
+        assertEquals(1, controller.resolveAdbEnabled(settingsValue = 0, usbAdbFunctionActive = true))
+    }
+
+    @Test
+    fun `resolveAdbEnabled returns settings value when usb adb is inactive or unknown`() {
+        val controller = UsbDebugController(FakeSettingsAccess(permissionGranted = true))
+
+        assertEquals(0, controller.resolveAdbEnabled(settingsValue = 0, usbAdbFunctionActive = false))
+        assertEquals(0, controller.resolveAdbEnabled(settingsValue = 0, usbAdbFunctionActive = null))
+        assertNull(controller.resolveAdbEnabled(settingsValue = null, usbAdbFunctionActive = null))
+    }
+
+    @Test
+    fun `loadStatus treats usb debugging as enabled when usb state reports adb`() {
+        val access = FakeSettingsAccess(permissionGranted = true, usbAdbFunctionActive = true).apply {
+            lastWrittenValue = 0
+        }
+        val controller = UsbDebugController(settingsAccess = access)
+
+        val status = controller.loadStatus()
+
+        assertEquals(1, status.adbEnabledReadback)
+    }
 }
 
 private class FakeSettingsAccess(
     private val permissionGranted: Boolean,
     private val wifiWriteSucceeds: Boolean = true,
     private val wifiWriteError: Throwable? = null,
+    private val usbAdbFunctionActive: Boolean? = null,
 ) : UsbDebugSettingsAccess {
     var lastWrittenValue: Int? = null
     var lastWrittenWifiValue: Int? = null
@@ -185,6 +221,8 @@ private class FakeSettingsAccess(
     override fun readAdbEnabledOrNull(): Int? = lastWrittenValue
 
     override fun readAdbWifiEnabledOrNull(): Int? = lastWrittenWifiValue
+
+    override fun readUsbAdbFunctionActiveOrNull(): Boolean? = usbAdbFunctionActive
 
     override fun writeAdbEnabled(value: Int): Boolean {
         lastWrittenValue = value
