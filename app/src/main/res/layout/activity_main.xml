@@ -63,6 +63,20 @@
                     app:thumbTint="@color/debug_switch_thumb"
                     app:trackTint="@color/debug_switch_track" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/wifiDebugToggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="56dp"
+                    android:text="@string/wifi_debug_toggle_label"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="@color/ink_900"
+                    app:thumbIcon="@drawable/debug_switch_thumb_icon"
+                    app:thumbIconTint="@color/debug_switch_thumb_icon_tint"
+                    app:thumbTint="@color/debug_switch_thumb"
+                    app:trackTint="@color/debug_switch_track" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -189,6 +203,29 @@
 
                     <TextView
                         android:id="@+id/readbackValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                        android:textColor="@color/ink_500" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/adb_wifi_enabled_label"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+                        android:textColor="@color/ink_900" />
+
+                    <TextView
+                        android:id="@+id/wifiReadbackValue"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textAppearance="@style/TextAppearance.Material3.BodyLarge"

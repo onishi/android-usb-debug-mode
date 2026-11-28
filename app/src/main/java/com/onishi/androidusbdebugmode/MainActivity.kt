@@ -16,7 +16,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var overallStatusValueView: TextView
     private lateinit var permissionValueView: TextView
     private lateinit var readbackValueView: TextView
+    private lateinit var wifiReadbackValueView: TextView
     private lateinit var debugToggle: MaterialSwitch
+    private lateinit var wifiDebugToggle: MaterialSwitch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,7 +29,9 @@ class MainActivity : AppCompatActivity() {
         overallStatusValueView = findViewById(R.id.overallStatusValue)
         permissionValueView = findViewById(R.id.permissionValue)
         readbackValueView = findViewById(R.id.readbackValue)
+        wifiReadbackValueView = findViewById(R.id.wifiReadbackValue)
         debugToggle = findViewById(R.id.debugToggle)
+        wifiDebugToggle = findViewById(R.id.wifiDebugToggle)
 
         findViewById<Button>(R.id.refreshButton).setOnClickListener {
             renderStatus()
@@ -36,7 +40,13 @@ class MainActivity : AppCompatActivity() {
             if (!debugToggle.isPressed) {
                 return@setOnCheckedChangeListener
             }
-            applyToggle(enabled = isChecked)
+            applyToggle(enabled = isChecked, isWifi = false)
+        }
+        wifiDebugToggle.setOnCheckedChangeListener { _, isChecked ->
+            if (!wifiDebugToggle.isPressed) {
+                return@setOnCheckedChangeListener
+            }
+            applyToggle(enabled = isChecked, isWifi = true)
         }
         val openDeveloperOptions = {
             runCatching {
@@ -66,8 +76,11 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.permission_missing)
         }
         readbackValueView.text = status.adbEnabledReadback?.toString() ?: getString(R.string.readback_unknown)
+        wifiReadbackValueView.text = status.adbWifiEnabledReadback?.toString() ?: getString(R.string.readback_unknown)
         debugToggle.isEnabled = hasPermission
         debugToggle.isChecked = status.adbEnabledReadback == 1
+        wifiDebugToggle.isEnabled = hasPermission
+        wifiDebugToggle.isChecked = status.adbWifiEnabledReadback == 1
 
         if (hasPermission) {
             overallStatusValueView.text = getString(R.string.status_ready)
@@ -80,12 +93,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyToggle(enabled: Boolean) {
-        val result = controller.setUsbDebugging(enabled)
+    private fun applyToggle(enabled: Boolean, isWifi: Boolean) {
+        val result = if (isWifi) {
+            controller.setWifiDebugging(enabled)
+        } else {
+            controller.setUsbDebugging(enabled)
+        }
         when (result) {
             is ToggleResult.Success -> showMessage(result.message)
             is ToggleResult.Failure -> {
-                debugToggle.isChecked = !enabled
+                if (isWifi) {
+                    wifiDebugToggle.isChecked = !enabled
+                } else {
+                    debugToggle.isChecked = !enabled
+                }
                 showMessage(result.message)
             }
         }

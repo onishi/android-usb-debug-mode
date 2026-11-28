@@ -3,6 +3,7 @@ package com.onishi.androidusbdebugmode
 data class UsbDebugStatus(
     val hasWriteSecureSettingsPermission: Boolean,
     val adbEnabledReadback: Int?,
+    val adbWifiEnabledReadback: Int?,
     val note: String,
 )
 
